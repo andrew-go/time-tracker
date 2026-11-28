@@ -1638,9 +1638,11 @@
     align-content: center;
     justify-items: center;
     gap: 1px;
-    min-block-size: 3rem;
-    max-block-size: 4.5rem;
-    aspect-ratio: 1.15;
+    /* Width comes from the grid column (never wider, so cells can't overlap); height is fixed. */
+    min-inline-size: 0;
+    block-size: 3.25rem;
+    box-sizing: border-box;
+    overflow: hidden;
     border: 2px solid transparent;
     border-radius: var(--radius-sm);
     color: var(--heat-ink-low);
