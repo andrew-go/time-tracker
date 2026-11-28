@@ -4,6 +4,7 @@ import {
   isWholeMonth, startOfDay, timeOf, today,
 } from './time.js';
 import { announce, h } from './ui.js';
+import { TYPE_LABEL, TYPE_SHORT } from './daysoff.js';
 
 // ---- Report data ---------------------------------------------------------
 
@@ -181,12 +182,68 @@ export function renderReports(params) {
         stat('Total', formatHM(report.totalMs), `${formatDecimal(report.totalMs)} h`),
         stat('Entries', String(report.rows.length)),
         stat('Days tracked', String(report.days)),
+        report.days ? stat('Per day', formatHM(report.totalMs / report.days), 'on days tracked') : null,
       ),
+      isWholeMonth(report.from, report.to) ? reportCalendar(report) : null,
       report.running ? h('p', { class: 'hint' }, 'A timer is still running in this period. It’s included once you stop it.') : null,
       report.rows.length === 0
         ? h('p', { class: 'empty' }, 'No time tracked in this period.')
         : [summaryTable(report), entriesTable(report)],
     ),
+  );
+}
+
+// ---- Month calendar: hours per day as a heat map, with days off ----------------
+
+const LEVELS = [ // lower bound in hours → level 1–3 (0 = nothing tracked)
+  [6, 3], [4, 2], [0.0001, 1],
+];
+const levelOf = (ms) => (LEVELS.find(([hrs]) => ms >= hrs * 3_600_000) ?? [0, 0])[1];
+
+function reportCalendar(report) {
+  const ym = report.from.toPlainYearMonth();
+  const first = report.from;
+  const byDay = Map.groupBy(report.rows, (e) => e.day.toString());
+  const t = today().toString();
+  const offs = [];
+  const cells = [
+    ...Array.from({ length: first.dayOfWeek - 1 }, () => h('span', { class: 'rc-pad', 'aria-hidden': 'true' })),
+    ...Array.from({ length: ym.daysInMonth }, (_, i) => {
+      const d = first.add({ days: i });
+      const key = d.toString();
+      const ms = (byDay.get(key) ?? []).reduce((s, e) => s + e.ms, 0);
+      const off = store.dayOff(key);
+      if (off) offs.push(off);
+      const level = levelOf(ms);
+      const label = `${d.toLocaleString('en-GB', { weekday: 'long', day: 'numeric', month: 'long' })}: `
+        + (ms ? `${formatHM(ms)} tracked` : 'nothing tracked')
+        + (off ? `, ${TYPE_LABEL[off.type]}${off.note ? ` (${off.note})` : ''}` : '');
+      return h('a', {
+        href: `#/track?day=${key}`,
+        class: ['rc-day', `lv-${level}`, off ? `is-off is-${off.type}` : null, d.dayOfWeek >= 6 ? 'is-weekend' : null, key === t ? 'is-today' : null].filter(Boolean).join(' '),
+        'aria-label': label,
+        title: off?.note || null,
+      },
+        h('span', { class: 'rc-num', 'aria-hidden': 'true' }, String(d.day)),
+        h('span', { class: 'rc-val', 'aria-hidden': 'true' }, ms ? formatHM(ms) : off ? TYPE_SHORT[off.type] : ''));
+    }),
+  ];
+  const count = (type) => offs.filter((o) => o.type === type).length;
+  const offText = store.DAY_OFF_TYPES.filter(count).map((type) => [h('b', { class: `is-${type}` }, String(count(type))), ` ${TYPE_LABEL[type].toLowerCase()}`]);
+
+  return h('section', { class: 'report-calendar', 'aria-labelledby': 'rc-title' },
+    h('h3', { id: 'rc-title', class: 'visually-hidden' }, `Calendar of ${report.title}`),
+    h('div', { class: 'rc-week', 'aria-hidden': 'true' }, ['M', 'T', 'W', 'T', 'F', 'S', 'S'].map((x) => h('span', null, x))),
+    h('div', { class: 'rc-grid' }, cells),
+    h('div', { class: 'rc-legend' },
+      h('span', { class: 'rc-scale' }, 'Less',
+        [0, 1, 2, 3].map((l) => h('i', { class: `lv-${l}`, 'aria-hidden': 'true' })), 'More'),
+      h('span', { class: 'visually-hidden' }, 'Shades: under 4 hours, 4 to 6 hours, 6 hours or more.'),
+      store.DAY_OFF_TYPES.map((type) => h('span', { class: `rc-key is-${type}` }, h('i', { 'aria-hidden': 'true' }), TYPE_LABEL[type]))),
+    offText.length
+      ? h('p', { class: 'rc-off' }, 'Days off this month: ', offText.map((x, i) => [i ? ' · ' : '', ...x]),
+        '. Not counted in hours. ', h('a', { href: `#/days-off?month=${ym}` }, 'Days off calendar'))
+      : null,
   );
 }
 
