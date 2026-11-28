@@ -1626,13 +1626,14 @@
     --heat-3: light-dark(#3D78C2, #5A9BF0);
     --heat-ink-low: var(--text);
     --heat-ink-high: light-dark(#FFFFFF, #0E1522);
+    --weekend: light-dark(#B4532A, #F6A57E);
   }
 }
 @layer components {
   .report-calendar { display: grid; gap: var(--space-2); margin-block: var(--space-4); max-inline-size: 36rem; }
   .rc-day.lv-3 { color: var(--heat-ink-high); }
   .rc-week, .rc-grid { display: grid; grid-template-columns: repeat(7, minmax(0, 1fr)); gap: var(--space-1); }
-  .rc-week { text-align: center; font-size: 0.75rem; color: var(--text-muted); }
+  .rc-week { text-align: center; font-size: 0.75rem; color: var(--text-muted); & .is-weekend { color: var(--weekend); font-weight: 600; } }
   .rc-day {
     display: grid;
     align-content: center;
@@ -1649,7 +1650,24 @@
     text-decoration: none;
     font-variant-numeric: tabular-nums;
     &.lv-0 { background: var(--heat-0); }
-    &.lv-0.is-weekend { background: transparent; color: var(--text-muted); }
+    /* Weekends: an empty one is a faint dashed outline; a worked one keeps its
+       heat colour, gets diagonal stripes and a warm corner mark. */
+    position: relative;
+    &.lv-0.is-weekend { background: transparent; color: var(--text-muted); border: 1px dashed var(--border); }
+    &.is-weekend:not(.lv-0) {
+      background-image: repeating-linear-gradient(135deg, color-mix(in oklab, var(--heat-ink-high) 22%, transparent) 0 2px, transparent 2px 7px);
+      &::after {
+        content: "";
+        position: absolute;
+        inset-block-start: 3px;
+        inset-inline-end: 3px;
+        inline-size: 0.4rem;
+        block-size: 0.4rem;
+        border-radius: 50%;
+        background: var(--weekend);
+        box-shadow: 0 0 0 1.5px var(--surface);
+      }
+    }
     &.lv-1 { background: var(--heat-1); }
     &.lv-2 { background: var(--heat-2); }
     &.lv-3 { background: var(--heat-3); color: var(--heat-ink-high); }
@@ -1675,6 +1693,12 @@
   }
   .rc-key { display: inline-flex; align-items: center; gap: 0.25rem;
     & i { inline-size: 0.75rem; block-size: 0.75rem; border-radius: 3px; border: 2px solid var(--off); box-sizing: border-box; }
+  }
+  .rc-key-weekend i {
+    position: relative;
+    border: 0;
+    background: var(--heat-2) repeating-linear-gradient(135deg, color-mix(in oklab, var(--heat-ink-high) 22%, transparent) 0 2px, transparent 2px 5px);
+    &::after { content: ""; position: absolute; inset-block-start: -2px; inset-inline-end: -2px; inline-size: 0.35rem; block-size: 0.35rem; border-radius: 50%; background: var(--weekend); }
   }
   .rc-off {
     margin: 0;

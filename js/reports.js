@@ -217,7 +217,8 @@ function reportCalendar(report) {
       const level = levelOf(ms);
       const label = `${d.toLocaleString('en-GB', { weekday: 'long', day: 'numeric', month: 'long' })}: `
         + (ms ? `${formatHM(ms)} tracked` : 'nothing tracked')
-        + (off ? `, ${TYPE_LABEL[off.type]}${off.note ? ` (${off.note})` : ''}` : '');
+        + (off ? `, ${TYPE_LABEL[off.type]}${off.note ? ` (${off.note})` : ''}` : '')
+        + (d.dayOfWeek >= 6 && ms ? ', worked on a weekend' : '');
       return h('a', {
         href: `#/track?day=${key}`,
         class: ['rc-day', `lv-${level}`, off ? `is-off is-${off.type}` : null, d.dayOfWeek >= 6 ? 'is-weekend' : null, key === t ? 'is-today' : null].filter(Boolean).join(' '),
@@ -233,12 +234,13 @@ function reportCalendar(report) {
 
   return h('section', { class: 'report-calendar', 'aria-labelledby': 'rc-title' },
     h('h3', { id: 'rc-title', class: 'visually-hidden' }, `Calendar of ${report.title}`),
-    h('div', { class: 'rc-week', 'aria-hidden': 'true' }, ['M', 'T', 'W', 'T', 'F', 'S', 'S'].map((x) => h('span', null, x))),
+    h('div', { class: 'rc-week', 'aria-hidden': 'true' }, ['M', 'T', 'W', 'T', 'F', 'S', 'S'].map((x, i) => h('span', { class: i >= 5 ? 'is-weekend' : null }, x))),
     h('div', { class: 'rc-grid' }, cells),
     h('div', { class: 'rc-legend' },
       h('span', { class: 'rc-scale' }, 'Less',
         [0, 1, 2, 3].map((l) => h('i', { class: `lv-${l}`, 'aria-hidden': 'true' })), 'More'),
       h('span', { class: 'visually-hidden' }, 'Shades: under 4 hours, 4 to 6 hours, 6 hours or more.'),
+      h('span', { class: 'rc-key rc-key-weekend' }, h('i', { 'aria-hidden': 'true' }), 'Weekend work'),
       store.DAY_OFF_TYPES.map((type) => h('span', { class: `rc-key is-${type}` }, h('i', { 'aria-hidden': 'true' }), TYPE_LABEL[type]))),
     offText.length
       ? h('p', { class: 'rc-off' }, 'Days off this month: ', offText.map((x, i) => [i ? ' · ' : '', ...x]),
