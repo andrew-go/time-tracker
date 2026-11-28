@@ -106,7 +106,8 @@ export function dayRibbon(day, entries, { size = 'large', cell = 3 } = {}) {
   loadDither();
   const sun = daylight(day);
   const inWin = (frac) => (frac * 24 - win.from) / (win.to - win.from);
-  return h('div', { class: `ribbon ${size}`, 'data-start': start, 'data-span': span, 'data-today': isToday ? '' : null },
+  return h('div', { class: `ribbon ${size}`, 'data-start': start, 'data-span': span,
+    'data-can-grow': win.to < 24 ? '' : null, 'data-today': isToday ? '' : null },
     h('div', { class: 'sky', role: 'img', 'aria-label': summary,
       style: { '--sun-rise': pct(inWin(sun.rise)), '--sun-noon': pct(inWin((sun.rise + sun.set) / 2)), '--sun-set': pct(inWin(sun.set)) } },
       h('sky-dither', { now: nowShown ? nowAttr(nowFrac) : '-1', cell,
@@ -127,9 +128,12 @@ export function updateRibbons(now = Date.now()) {
     const start = Number(r.dataset.start);
     const span = Number(r.dataset.span);
     // A running timer reached the window's end: ask the view to redraw it wider.
-    if (r.querySelector('.blk.run') && now >= start + span && span < 24 * 3_600_000 - 1) {
+    // Only while the window can still grow within its own day (a timer that
+    // runs past midnight stays at the edge), and only once per ribbon, so a
+    // redraw that can't widen it never loops.
+    if (r.hasAttribute('data-can-grow') && r.querySelector('.blk.run') && now >= start + span) {
+      r.removeAttribute('data-can-grow');
       document.dispatchEvent(new CustomEvent('ribbon-outgrown'));
-      return;
     }
     for (const b of r.querySelectorAll('.blk.run')) {
       b.style.setProperty('--w', pct((Math.min(now, start + span) - Number(b.dataset.from)) / span));
